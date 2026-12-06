@@ -1,0 +1,50 @@
+# Builds dist/spline.zip and publishes a GitHub release when a version tag is pushed:
+#   git tag v0.2.0 && git push origin v0.2.0
+# The tag must match the version in Cargo.toml (without the "v").
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches Cargo.toml
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+
+      # rustup reads rust-toolchain.toml (channel and the wasm32 target) on first use.
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-tools
+        run: cargo install wasm-tools --locked
+
+      - name: Test and build
+        run: ./build.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          **Install:** in SolidCraft (desktop), open Preferences › Plugins › Install plugin… and choose `spline.zip`.
+          Then select a circular edge at the shaft end or bore rim and run **Model › Splines › create**.
+
+          Requires a SolidCraft build with plugin support (`commands@0.1`).
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/spline.zip \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes --verify-tag

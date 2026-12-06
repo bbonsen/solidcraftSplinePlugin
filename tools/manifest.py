@@ -1,5 +1,8 @@
 """Writes package/spline/plugin.json and checks it against the SolidCraft manifest and dialog rules."""
-import json, pathlib, sys
+import json, pathlib, sys, tomllib
+
+# The version comes from Cargo.toml, so the crate, the manifest and the release tag agree.
+VERSION = tomllib.loads((pathlib.Path(__file__).resolve().parent.parent / "Cargo.toml").read_text())["package"]["version"]
 
 def num(title, default, desc, minimum=None, maximum=None, unit=None):
     p = {"type": "number", "title": title, "default": default, "description": desc}
@@ -49,7 +52,7 @@ EDITS = ["sketch.create", "sketch.line", "sketch.arc.three_point", "sketch.splin
 manifest = {
     "id": "spline",
     "name": "Splines",
-    "version": "0.1.0",
+    "version": VERSION,
     "description": "Cuts involute, straight-sided, serrated, polygon (P3/P4), rounded-polygon and lobed splines on a shaft (external) or in a hub (internal). Select a circular edge, then run.",
     "capabilities": ["commands@0.1"],
     "runtime": {

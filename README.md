@@ -48,6 +48,10 @@ From a script or MCP, use `plugin.run` with entry `spline.create`, for example:
 
 The reply lists the sizes used (major, minor, pitch and base diameters, tooth thickness), the feature names and the placement.
 
+## Releasing
+
+Push a tag matching the version in `Cargo.toml`, for example `git tag v0.1.0 && git push origin v0.1.0`. The [release workflow](.github/workflows/release.yml) tests and builds the plugin and publishes a GitHub release with `spline.zip` attached.
+
 ## Building
 
 ```bash
