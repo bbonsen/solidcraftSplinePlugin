@@ -42,9 +42,14 @@ jobs:
         run: |
           cat > notes.md <<'NOTES'
           **Install:** in SolidCraft (desktop), open Preferences › Plugins › Install plugin… and choose `spline.zip`.
-          Then select a circular edge at the shaft end or bore rim and run **Model › Splines › create**.
+          Then select a circular edge at the shaft end, bore rim or face rim (Hirth) and run **Model › Splines**.
 
-          Requires a SolidCraft build with plugin support (`commands@0.1`).
+          Requires a SolidCraft build with plugin interface `commands@0.2`.
           NOTES
-          gh release create "$GITHUB_REF_NAME" dist/spline.zip \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes --verify-tag
+          # A release made on GitHub (drafted, then published) already exists: attach the zip to it.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/spline.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/spline.zip \
+              --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes --verify-tag
+          fi
