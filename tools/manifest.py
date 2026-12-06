@@ -1,6 +1,10 @@
-"""Writes package/spline/plugin.json and checks it against the SolidCraft manifest and dialog rules.
+"""Builds the plugin manifest and checks it against the SolidCraft manifest and dialog rules.
 
-usage: python3 tools/manifest.py [out file]
+usage: python3 tools/manifest.py            rewrite plugin.json (the committed copy) at the repo root
+       python3 tools/manifest.py OUT        write it to OUT as well (build.sh: package/spline/plugin.json)
+       python3 tools/manifest.py --check    fail if the committed plugin.json differs from this script
+
+The committed plugin.json is exactly the file shipped in spline.zip. Edit this script, not the JSON.
 """
 import json, pathlib, sys, tomllib
 
@@ -106,7 +110,7 @@ manifest = {
 }
 
 # Checks mirroring craft-plugin's manifest parser and the SolidCraft plugin dialog.
-text = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n"
+text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
 assert len(text.encode()) <= 16 * 1024, len(text.encode())
 assert len(manifest["name"]) <= 80 and len(manifest["description"]) <= 240, len(manifest["description"])
 ANN = {"type", "title", "description", "default", "unit", "x-unit", "units", "examples", "$comment", "deprecated",
@@ -140,6 +144,14 @@ for icon in icons:
     assert (ROOT / icon).is_file(), f"missing {icon}"
 assert all(len(c) <= 128 for c in manifest["runtime"]["commands"])
 
-out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "package/spline/plugin.json")
-out.write_text(text, encoding="utf-8")
-print(f"wrote {out} ({len(text.encode())} bytes, {len(icons)} icons)")
+committed = ROOT / "plugin.json"
+args = sys.argv[1:]
+if args == ["--check"]:
+    if not committed.is_file() or committed.read_text(encoding="utf-8") != text:
+        sys.exit("plugin.json is out of date with tools/manifest.py: run `python3 tools/manifest.py` and commit plugin.json")
+    print(f"plugin.json matches tools/manifest.py ({len(text.encode())} bytes, {len(icons)} icons)")
+    sys.exit(0)
+outs = [committed] + [pathlib.Path(a) for a in args]
+for out in outs:
+    out.write_text(text, encoding="utf-8")
+    print(f"wrote {out} ({len(text.encode())} bytes, {len(icons)} icons)")

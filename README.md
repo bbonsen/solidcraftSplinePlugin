@@ -76,7 +76,7 @@ cargo install wasm-tools --locked
 ./build.sh
 ```
 
-The script runs the tests, builds the `wasm32-unknown-unknown` module (the toolchain is pinned in `rust-toolchain.toml`), wraps it as a WebAssembly component with `wasm-tools component new` (no WASI), draws the icons with `tools/icons.py` (which also checks them against SolidCraft's icon rules: 64 × 64 grid, palette colours only), writes `package/spline/plugin.json` with `tools/manifest.py`, and zips the result to `dist/spline.zip`.
+The script first checks that the committed `plugin.json` matches `tools/manifest.py` and stops if it doesn't. It then runs the tests, builds the `wasm32-unknown-unknown` module (the toolchain is pinned in `rust-toolchain.toml`), wraps it as a WebAssembly component with `wasm-tools component new` (no WASI), draws the icons with `tools/icons.py` (which also checks them against SolidCraft's icon rules: 64 × 64 grid, palette colours only), copies `plugin.json` into `package/spline/`, and zips the result to `dist/spline.zip`.
 
 `cargo run --example preview -- out.svg` draws every profile type, as in the first picture above. `cargo run --example hirth_preview -- out.svg` draws the Hirth picture from the same geometry the plugin cuts.
 
@@ -87,6 +87,7 @@ The script runs the tests, builds the `wasm32-unknown-unknown` module (the toolc
 - `src/place.rs`: placement from the selection.
 - `src/lib.rs`: parameters, the command sequence, and the WIT glue for wasm.
 - `tests/host.rs`: the `create` entry run against a recording fake host.
+- `plugin.json`: the plugin manifest, exactly as shipped in `spline.zip`. It is generated: edit `tools/manifest.py` and run `python3 tools/manifest.py` to rewrite it, then commit both.
 - `tools/icons.py`, `icons/`: the button icon and the pictures for each type and side in the dialog.
 - `wit/plugin.wit`: SolidCraft's `craft:plugin@0.2.0` interface (`commands@0.2`).
 

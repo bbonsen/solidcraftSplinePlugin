@@ -1,0 +1,331 @@
+{
+  "id": "spline",
+  "name": "Splines",
+  "version": "0.2.0",
+  "description": "Cuts involute, straight-sided, serrated, polygon, rounded-polygon and lobed splines on a shaft or in a hub, and Hirth face teeth. Select a circular edge, then run.",
+  "capabilities": [
+    "commands@0.2"
+  ],
+  "runtime": {
+    "module": "spline.wasm",
+    "entries": [
+      {
+        "name": "create",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-icon": "icons/spline.svg",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "required": [
+            "type",
+            "teeth"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "title": "Spline type",
+              "default": "involute",
+              "x-solidcraft-section": "Profile",
+              "oneOf": [
+                {
+                  "const": "involute",
+                  "title": "Involute (ISO 4156 / DIN 5480 style)",
+                  "x-solidcraft-icon": "icons/type_involute.svg"
+                },
+                {
+                  "const": "straight",
+                  "title": "Straight-sided (ISO 14)",
+                  "x-solidcraft-icon": "icons/type_straight.svg"
+                },
+                {
+                  "const": "serration",
+                  "title": "Serration (straight flanks)",
+                  "x-solidcraft-icon": "icons/type_serration.svg"
+                },
+                {
+                  "const": "polygon",
+                  "title": "Polygon P-profile (P3G / P4C style)",
+                  "x-solidcraft-icon": "icons/type_polygon.svg"
+                },
+                {
+                  "const": "rounded_polygon",
+                  "title": "Rounded polygon (square, hex…)",
+                  "x-solidcraft-icon": "icons/type_rounded_polygon.svg"
+                },
+                {
+                  "const": "lobed",
+                  "title": "Lobed / hexalobular",
+                  "x-solidcraft-icon": "icons/type_lobed.svg"
+                },
+                {
+                  "const": "hirth",
+                  "title": "Hirth joint (face teeth)",
+                  "x-solidcraft-icon": "icons/type_hirth.svg"
+                }
+              ]
+            },
+            "gender": {
+              "type": "string",
+              "title": "Side",
+              "default": "external",
+              "x-solidcraft-visible-when": {
+                "not": {
+                  "field": "type",
+                  "eq": "hirth"
+                }
+              },
+              "oneOf": [
+                {
+                  "const": "external",
+                  "title": "External (shaft)",
+                  "x-solidcraft-icon": "icons/side_external.svg"
+                },
+                {
+                  "const": "internal",
+                  "title": "Internal (hub / bore)",
+                  "x-solidcraft-icon": "icons/side_internal.svg"
+                }
+              ]
+            },
+            "teeth": {
+              "type": "integer",
+              "title": "Teeth / splines / sides / lobes",
+              "default": 20,
+              "minimum": 2,
+              "maximum": 360,
+              "x-solidcraft-section": "Size"
+            },
+            "module": {
+              "type": "number",
+              "title": "Module",
+              "default": 1.0,
+              "description": "Involute module m.",
+              "minimum": 0.1,
+              "maximum": 20,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "involute"
+              }
+            },
+            "pressure_angle": {
+              "type": "number",
+              "title": "Pressure angle",
+              "default": 30.0,
+              "description": "30, 37.5 or 45° give the standard diameters.",
+              "minimum": 14.5,
+              "maximum": 50,
+              "unit": "deg",
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "involute"
+              }
+            },
+            "profile_shift": {
+              "type": "number",
+              "title": "Profile shift coefficient x",
+              "default": 0.0,
+              "description": "DIN 5480-style shift; moves the diameters by 2·x·m.",
+              "minimum": -1,
+              "maximum": 1,
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "involute"
+              }
+            },
+            "major_diameter": {
+              "type": "number",
+              "title": "Major (outer) diameter",
+              "default": 0.0,
+              "description": "0 = standard (involute) or the selected edge (Hirth). Polygon, lobed: largest size; rounded polygon: across corners.",
+              "minimum": 0,
+              "unit": "mm"
+            },
+            "minor_diameter": {
+              "type": "number",
+              "title": "Minor (inner) diameter",
+              "default": 0.0,
+              "description": "0 = standard (involute). Rounded polygon: across flats. Hirth: inner diameter of the teeth (0 = 70 % of the outer).",
+              "minimum": 0,
+              "unit": "mm"
+            },
+            "width": {
+              "type": "number",
+              "title": "Spline width B",
+              "default": 6.0,
+              "description": "Width of each straight-sided spline.",
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "straight"
+              }
+            },
+            "flank_angle": {
+              "type": "number",
+              "title": "Flank angle",
+              "default": 90.0,
+              "description": "Included angle between the two flanks of a tooth.",
+              "minimum": 20,
+              "maximum": 150,
+              "unit": "deg",
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "serration"
+              }
+            },
+            "hirth_flank_angle": {
+              "type": "number",
+              "title": "Flank angle",
+              "default": 60.0,
+              "description": "Included angle between the two flanks of a tooth, square to the tooth.",
+              "minimum": 20,
+              "maximum": 120,
+              "unit": "deg",
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "hirth"
+              }
+            },
+            "corner_radius": {
+              "type": "number",
+              "title": "Corner radius",
+              "default": 1.0,
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "rounded_polygon"
+              }
+            },
+            "lobe_radius": {
+              "type": "number",
+              "title": "Lobe radius",
+              "default": 0.0,
+              "description": "0 = automatic (lobe and valley radii about equal).",
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "lobed"
+              }
+            },
+            "clearance": {
+              "type": "number",
+              "title": "Fit clearance",
+              "default": 0.0,
+              "description": "Side clearance at the pitch circle (teeth) or on the diameter (outlines). External shrinks, internal grows.",
+              "minimum": 0,
+              "maximum": 5,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "not": {
+                  "field": "type",
+                  "eq": "hirth"
+                }
+              }
+            },
+            "rotation": {
+              "type": "number",
+              "title": "Rotation",
+              "default": 0.0,
+              "description": "Turns the profile about the axis. Hirth: turn one of two mating faces by 180/teeth°.",
+              "minimum": -360,
+              "maximum": 360,
+              "unit": "deg",
+              "x-solidcraft-section": "Placement"
+            },
+            "length": {
+              "type": "number",
+              "title": "Length",
+              "default": 20.0,
+              "description": "Spline length from the selected end; 0 = through all.",
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "not": {
+                  "field": "type",
+                  "eq": "hirth"
+                }
+              }
+            },
+            "flip": {
+              "type": "boolean",
+              "title": "Flip direction",
+              "default": false,
+              "description": "Cut the other way along the axis."
+            },
+            "center": {
+              "type": "string",
+              "title": "Center x, y, z (optional)",
+              "default": "",
+              "maxLength": 100,
+              "description": "Leave empty to use the selection."
+            },
+            "axis": {
+              "type": "string",
+              "title": "Axis (optional)",
+              "default": "",
+              "maxLength": 100,
+              "description": "X, Y, Z, -X… or x, y, z. Used with Center."
+            },
+            "body": {
+              "type": "string",
+              "title": "Body (optional)",
+              "default": "",
+              "maxLength": 200,
+              "description": "Only cut this body. Default: the selected body."
+            },
+            "name": {
+              "type": "string",
+              "title": "Feature name",
+              "default": "Spline",
+              "minLength": 1,
+              "maxLength": 60,
+              "x-solidcraft-section": "Advanced"
+            },
+            "samples": {
+              "type": "integer",
+              "title": "Fit points per involute flank",
+              "default": 9,
+              "minimum": 3,
+              "maximum": 40,
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "involute"
+              }
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      "inspect.measure",
+      "model.faces",
+      "selection.get",
+      "sketch.arc.three_point",
+      "sketch.circle.center",
+      "sketch.create",
+      "sketch.finish",
+      "sketch.line",
+      "sketch.pattern.circular",
+      "sketch.spline.fit_point",
+      "solid.extrude",
+      "solid.loft",
+      "solid.pattern.circular",
+      "solid.revolve"
+    ],
+    "limits": {
+      "fuel": 200000000,
+      "memory_mib": 64,
+      "deadline_ms": 30000
+    }
+  }
+}
