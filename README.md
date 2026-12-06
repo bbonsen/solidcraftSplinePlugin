@@ -26,6 +26,8 @@ The plugin needs a SolidCraft build with plugin interface `commands@0.2`. It ask
 | **Lobed / hexalobular** | lobes, major (tips), minor (valleys), lobe radius | Lobe and valley arcs are tangent. A lobe radius of 0 picks one so that the two radii come out about equal. |
 | **Hirth joint** | teeth (6–360), outer (major) and inner (minor) diameter (0 = 70 % of the outer), flank angle (default 60°) | Radial V-teeth on an end face. The flanks are planes through one point on the axis, so the teeth grow with the radius and two faces centre each other. Tips are truncated to 0.80 and roots deepened to 0.86 of the sharp-V half depth, so mating teeth touch only on their flanks. |
 
+![A Hirth joint cut by the plugin, and two identical parts meshed](docs/hirth.png)
+
 **Clearance:** for tooth forms, clearance is the total side clearance at the pitch circle. External teeth get thinner by half of it and internal spaces get wider by half. The internal major diameter also grows by it for straight-sided splines and serrations. For outlines, clearance is applied on the diameter. A hub and shaft made with the same settings and clearance *c* fit together with that clearance.
 
 ## How it cuts
@@ -76,7 +78,7 @@ cargo install wasm-tools --locked
 
 The script runs the tests, builds the `wasm32-unknown-unknown` module (the toolchain is pinned in `rust-toolchain.toml`), wraps it as a WebAssembly component with `wasm-tools component new` (no WASI), draws the icons with `tools/icons.py` (which also checks them against SolidCraft's icon rules: 64 × 64 grid, palette colours only), writes `package/spline/plugin.json` with `tools/manifest.py`, and zips the result to `dist/spline.zip`.
 
-`cargo run --example preview -- out.svg` draws every profile type, as in the picture above.
+`cargo run --example preview -- out.svg` draws every profile type, as in the first picture above. `cargo run --example hirth_preview -- out.svg` draws the Hirth picture from the same geometry the plugin cuts.
 
 ## Layout
 
