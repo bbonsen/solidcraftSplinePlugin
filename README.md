@@ -75,3 +75,9 @@ The script runs the tests, builds the `wasm32-unknown-unknown` module (the toolc
 - Involute roots are flat (a circular arc at the minor diameter) with a sharp corner. There is no root fillet. Add one afterwards with *Fillet* if you need it.
 - The geometry is generated once. Changing a parameter means undoing and running the plugin again, because SolidCraft does not replay plugins on parameter changes yet.
 - The sizes follow common standards, but check critical fits against the standard you are working to.
+
+## License
+
+MIT, see [LICENSE](LICENSE). `wit/plugin.wit` is SolidCraft's plugin interface, copied unchanged from
+[tangency-labs/solidcraft](https://github.com/tangency-labs/solidcraft) and used under that project's
+MIT / Apache-2.0 licence.
