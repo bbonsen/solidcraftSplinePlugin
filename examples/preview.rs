@@ -30,7 +30,7 @@ fn arc_points(a: P, m: P, b: P) -> Vec<P> {
 fn path(curves: &[Curve], s: f64, cx: f64, cy: f64) -> String {
     let mut d = String::new();
     let mut first = true;
-    let mut pt = |d: &mut String, p: P, first: &mut bool| {
+    let pt = |d: &mut String, p: P, first: &mut bool| {
         let _ = write!(d, "{}{:.3},{:.3} ", if *first { "M" } else { "L" }, cx + p[0] * s, cy - p[1] * s);
         *first = false;
     };

@@ -6,7 +6,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 cargo test --quiet
 cargo build --release --target wasm32-unknown-unknown
+rm -rf package/spline
 mkdir -p package/spline dist
+python3 tools/icons.py icons
+cp -r icons package/spline/icons
 wasm-tools component new target/wasm32-unknown-unknown/release/solidcraft_spline.wasm -o package/spline/spline.wasm
 wasm-tools validate package/spline/spline.wasm
 python3 tools/manifest.py package/spline/plugin.json
@@ -14,7 +17,8 @@ rm -f dist/spline.zip
 (cd package && python3 -c "
 import zipfile
 with zipfile.ZipFile('../dist/spline.zip', 'w', zipfile.ZIP_DEFLATED) as z:
-    for f in ['spline/plugin.json', 'spline/spline.wasm']:
+    import pathlib
+    for f in ['spline/plugin.json', 'spline/spline.wasm'] + sorted(str(p) for p in pathlib.Path('spline/icons').glob('*.svg')):
         z.write(f)
 ")
 echo "built dist/spline.zip"

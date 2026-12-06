@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Hirth joint</title>
+  <path d="M8 8 L8 31.5 L14 25.5 L20 31.5 L26 25.5 L32 31.5 L38 25.5 L44 31.5 L50 25.5 L56 31.5 L56 8 Z" fill="#b8c3cf" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 56 L8 35 L14 29 L20 35 L26 29 L32 35 L38 29 L44 35 L50 29 L56 35 L56 56 Z" fill="#b9ddf8" stroke="#236ead" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

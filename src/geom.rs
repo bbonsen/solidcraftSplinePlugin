@@ -69,6 +69,8 @@ pub enum Kind {
     Polygon,
     RoundedPolygon,
     Lobed,
+    /// Face teeth, planned by [`crate::hirth`].
+    Hirth,
 }
 
 impl Kind {
@@ -80,6 +82,7 @@ impl Kind {
             "polygon" | "p_profile" => Kind::Polygon,
             "rounded_polygon" => Kind::RoundedPolygon,
             "lobed" | "hexalobular" => Kind::Lobed,
+            "hirth" => Kind::Hirth,
             _ => return None,
         })
     }
@@ -91,6 +94,7 @@ impl Kind {
             Kind::Polygon => "polygon",
             Kind::RoundedPolygon => "rounded_polygon",
             Kind::Lobed => "lobed",
+            Kind::Hirth => "hirth",
         }
     }
 }
@@ -410,6 +414,7 @@ pub fn plan(spec: &Spec, stock_radius: Option<f64>, outer_radius: Option<f64>) -
     let far = |major: f64| outer_radius.unwrap_or(0.0).max(stock_radius.unwrap_or(0.0)).max(major / 2.0) + margin(major);
 
     match spec.kind {
+        Kind::Hirth => err("a Hirth joint is planned by hirth::plan"),
         Kind::Involute | Kind::StraightSided | Kind::Serration => {
             let (flank, major, minor) = match spec.kind {
                 Kind::Involute => {
@@ -714,7 +719,7 @@ mod tests {
     fn spec(kind: Kind, internal: bool) -> Spec {
         let mut s = Spec { kind, internal, ..Spec::default() };
         match kind {
-            Kind::Involute => {}
+            Kind::Involute | Kind::Hirth => {}
             Kind::StraightSided => {
                 s.count = 6;
                 s.minor = Some(23.0);

@@ -49,7 +49,7 @@ fn external_involute_on_a_circular_edge() {
     let nz = f(x, 0) * f(y, 1) - f(x, 1) * f(y, 0);
     assert!((nz + 1.0).abs() < 1e-12, "normal z = {nz}");
     assert_eq!(sk["origin"], json!([0.0, 0.0, 0.5]));
-    let cut = &h.calls.iter().filter(|(c, _)| c == "solid.extrude").last().unwrap().1;
+    let cut = &h.calls.iter().rfind(|(c, _)| c == "solid.extrude").unwrap().1;
     assert_eq!(cut["operation"], "cut");
     assert_eq!(cut["distance"], json!(25.5));
     assert_eq!(cut["targets"], json!(["Shaft"]));
@@ -107,4 +107,41 @@ fn typed_center_and_axis_need_no_selection() {
     let mut h = mock(Value::Null);
     create(&mut h, &json!({"center": "10, 0, 5", "axis": "-Y"})).unwrap();
     assert!(!h.calls.iter().any(|(c, _)| c == "selection.get"));
+}
+
+#[test]
+fn hirth_cuts_a_cone_one_space_and_a_pattern() {
+    // The outer rim of a 60 mm face at z = 0, material below.
+    let sel = json!({"items": [{"kind": "edge", "body": "Shaft", "index": 0, "center": [0, 0, 0], "axis": [0, 0, 1], "radius": 30.0}]});
+    let mut h = mock(sel);
+    let reply = create(&mut h, &json!({"type": "hirth", "teeth": 24, "minor_diameter": 40})).unwrap();
+    assert_eq!(reply["major_diameter"], json!(60.0));
+    let names: Vec<&str> = h.calls.iter().map(|(c, _)| c.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "selection.get", "inspect.measure",
+            "sketch.create", "sketch.line", "sketch.finish", "solid.revolve",
+            "sketch.create", "sketch.line", "sketch.finish",
+            "sketch.create", "sketch.line", "sketch.finish",
+            "solid.loft", "solid.pattern.circular"
+        ]
+    );
+    let call = |name: &str| h.calls.iter().find(|(c, _)| c == name).unwrap().1.clone();
+    assert_eq!(call("solid.revolve")["axis"]["dir"], json!([0.0, 0.0, -1.0]));
+    assert_eq!(call("solid.loft")["operation"], "cut");
+    assert_eq!(call("solid.pattern.circular")["count"], json!(24));
+    assert_eq!(call("solid.pattern.circular")["features"], json!(["Spline space"]));
+    // The sketches' y axis points out of the material (+Z), so heights above the face are positive.
+    assert_eq!(call("sketch.create")["plane"]["y_dir"], json!([0.0, 0.0, 1.0]));
+}
+
+#[test]
+fn hirth_needs_an_outer_diameter() {
+    let sel = json!({"items": [{"kind": "face", "body": "Shaft", "index": 3, "surface": {"type": "plane", "normal": [0, 0, 1], "point": [5, 0, 0]}}]});
+    let mut h = mock(sel);
+    match create(&mut h, &json!({"type": "hirth", "teeth": 24, "minor_diameter": 40})) {
+        Err(Failure::Input { field, .. }) => assert_eq!(field, "major_diameter"),
+        other => panic!("{other:?}"),
+    }
 }

@@ -1,10 +1,13 @@
 //! SolidCraft plugin: cut involute, straight-sided, serrated, polygon (P-profile), rounded-polygon
-//! and lobed splines, external (shaft) or internal (hub), on a selected shaft end or bore.
+//! and lobed splines, external (shaft) or internal (hub), on a selected shaft end or bore, and Hirth
+//! face teeth on an end face.
 //!
-//! The geometry lives in [`geom`]; this file reads the parameters, finds where to put the spline,
-//! and sends ordinary SolidCraft commands (sketch, line, arc, spline, extrude cut).
+//! The geometry lives in [`geom`] and [`hirth`]; this file reads the parameters, finds where to put
+//! the spline, and sends ordinary SolidCraft commands (sketch, line, arc, spline, extrude, revolve
+//! and loft cuts, circular pattern).
 
 pub mod geom;
+pub mod hirth;
 pub mod place;
 
 use geom::{Curve, Kind, Plan, Spec};
@@ -45,6 +48,8 @@ pub struct Options {
     pub axis: Option<V3>,
     pub body: Option<String>,
     pub lead: f64,
+    /// Hirth joints: included angle between the two flanks of a tooth.
+    pub hirth_angle: f64,
 }
 
 fn num(p: &Map<String, Value>, key: &str, default: f64) -> Result<f64, String> {
@@ -129,6 +134,7 @@ pub fn parse(params: &Value) -> Result<(Spec, Options), (String, String)> {
         axis,
         body: text(p, "body").map(String::from),
         lead: 0.5,
+        hirth_angle: num(p, "hirth_flank_angle", 60.0).map_err(wrap("hirth_flank_angle"))?,
     };
     Ok((spec, options))
 }
@@ -148,13 +154,6 @@ fn sizes_json(spec: &Spec, plan: &Plan) -> Value {
     })
 }
 
-/// The `dimensions` entry: the computed sizes, without touching the design.
-pub fn dimensions(params: &Value) -> Result<Value, (String, String)> {
-    let (spec, _) = parse(params)?;
-    let plan = geom::plan(&spec, None, None).map_err(|e| ("profile".to_string(), e))?;
-    Ok(sizes_json(&spec, &plan))
-}
-
 fn curve_command(c: &Curve) -> (&'static str, Value) {
     match c {
         Curve::Line(points) => ("sketch.line", json!({ "points": points })),
@@ -172,6 +171,9 @@ fn created_curves(reply: &Value) -> Vec<String> {
 /// The `create` entry: places and cuts the spline.
 pub fn create<H: Host>(host: &mut H, params: &Value) -> Result<Value, Failure<H::Error>> {
     let (spec, opts) = parse(params).map_err(|(f, r)| input(&f, r))?;
+    if spec.kind == Kind::Hirth {
+        return create_hirth(host, &spec, &opts);
+    }
     // Check the profile before touching the design, so a bad size fails with a clear message.
     geom::plan(&spec, None, None).map_err(|e| input("profile", e))?;
     host.progress(0.05, "Finding the shaft or bore");
@@ -275,7 +277,6 @@ mod guest {
                     super::Failure::Input { field, reason } => bad(field, reason),
                     super::Failure::Host(e) => e,
                 })?,
-                "dimensions" => super::dimensions(&params).map_err(|(f, r)| bad(f, r))?,
                 other => return Err(bad("entry".into(), format!("unknown entry `{other}`"))),
             };
             Ok(reply.to_string())
@@ -283,4 +284,88 @@ mod guest {
     }
 
     export!(Plugin);
+}
+
+fn feature_ref(reply: &Value, name: &str) -> Value {
+    reply.get("name").filter(|n| n.is_string()).cloned().unwrap_or_else(|| json!(name))
+}
+
+/// Hirth face teeth: a revolve cut for the tip cone, one loft cut for a space, a circular pattern.
+fn create_hirth<H: Host>(host: &mut H, spec: &Spec, opts: &Options) -> Result<Value, Failure<H::Error>> {
+    let check = |outer: f64| {
+        hirth::plan(&hirth::HirthSpec {
+            teeth: spec.count,
+            outer,
+            // 0 / empty: a ring 15 % of the diameter wide on each side.
+            inner: spec.minor.filter(|&d| d > 0.0).unwrap_or(0.7 * outer),
+            flank_angle: opts.hirth_angle,
+            rotation: spec.rotation,
+        })
+    };
+    if let Some(outer) = spec.major {
+        check(outer).map_err(|e| input("profile", e))?;
+    }
+    host.progress(0.05, "Finding the face");
+    let mut placement = place::locate(host, opts, false)?;
+    if opts.flip {
+        placement.axis = place::scale(placement.axis, -1.0);
+    }
+    let outer = spec.major.or(placement.radius.map(|r| 2.0 * r)).ok_or_else(|| {
+        input("major_diameter", "give the outer diameter, or select the circular outer edge of the face")
+    })?;
+    let plan = check(outer).map_err(|e| input("profile", e))?;
+    let Placement { center, axis, ref body, .. } = placement;
+    let up = place::scale(axis, -1.0);
+    let (x0, y0) = place::frame(axis);
+    let (s0, c0) = plan.start.sin_cos();
+    let radial = place::add(place::scale(x0, c0), place::scale(y0, s0));
+    let sideways = place::add(place::scale(x0, -s0), place::scale(y0, c0));
+    let targets = |cmd: &mut Value| {
+        if let Some(b) = body {
+            cmd["targets"] = json!([b]);
+        }
+    };
+    let sketch = |host: &mut H, name: String, origin: V3, x_dir: V3, points: &[geom::P]| -> Result<Value, Failure<H::Error>> {
+        let reply = host.run("sketch.create", &json!({ "plane": { "origin": origin, "x_dir": x_dir, "y_dir": up }, "name": name })).map_err(Failure::Host)?;
+        host.run("sketch.line", &json!({ "points": points, "closed": true })).map_err(Failure::Host)?;
+        host.run("sketch.finish", &json!({})).map_err(Failure::Host)?;
+        Ok(reply.get("sketch").cloned().unwrap_or_else(|| json!(name)))
+    };
+    let name = &opts.name;
+    host.progress(0.15, "Cutting the tip cone");
+    let cone = sketch(host, format!("{name} tip cone sketch"), center, radial, &plan.cone)?;
+    let mut revolve = json!({ "sketch": cone, "axis": { "origin": center, "dir": axis }, "operation": "cut", "name": format!("{name} tip cone") });
+    targets(&mut revolve);
+    host.run("solid.revolve", &revolve).map_err(Failure::Host)?;
+
+    host.progress(0.4, "Cutting one tooth space");
+    let outer_sketch = sketch(host, format!("{name} space outer"), place::add(center, place::scale(radial, plan.outer_at)), sideways, &plan.outer)?;
+    let inner_sketch = sketch(host, format!("{name} space inner"), place::add(center, place::scale(radial, plan.inner_at)), sideways, &plan.inner)?;
+    let space_name = format!("{name} space");
+    let mut loft = json!({ "sections": [{ "sketch": outer_sketch }, { "sketch": inner_sketch }], "operation": "cut", "name": space_name });
+    targets(&mut loft);
+    let space = host.run("solid.loft", &loft).map_err(Failure::Host)?;
+
+    host.progress(0.7, "Patterning the spaces");
+    let pattern_name = format!("{name} spaces");
+    host.run(
+        "solid.pattern.circular",
+        &json!({ "features": [feature_ref(&space, &space_name)], "axis": { "origin": center, "dir": axis }, "count": plan.teeth, "name": pattern_name }),
+    )
+    .map_err(Failure::Host)?;
+    host.progress(1.0, "Done");
+
+    let s = &plan.sizes;
+    let reply = json!({
+        "type": "hirth",
+        "count": plan.teeth,
+        "major_diameter": s.major,
+        "minor_diameter": s.minor,
+        "flank_angle": opts.hirth_angle,
+        "notes": s.notes,
+        "features": [format!("{name} tip cone"), space_name, pattern_name],
+        "placement": { "center": center, "axis": axis, "body": body },
+    });
+    host.log(&format!("Hirth joint with {} teeth cut on {}", plan.teeth, body.as_deref().unwrap_or("the design")));
+    Ok(reply)
 }

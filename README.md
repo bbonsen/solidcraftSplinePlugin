@@ -1,8 +1,8 @@
 # Splines for SolidCraft
 
 A [SolidCraft](https://solidcraft.io) command plugin that cuts a spline onto a shaft (external) or into a
-hub or bore (internal). It draws the profile in an ordinary sketch and cuts it with ordinary extrudes, so
-the result is plain, editable SolidCraft history: sketches and *Extrude (cut)* features in the timeline.
+hub or bore (internal), or Hirth face teeth onto an end face. It draws the profile in an ordinary sketch and cuts it with ordinary extrude, revolve, loft and
+pattern features, so the result is plain, editable SolidCraft history in the timeline.
 
 ![All profile types, external and internal](docs/preview.png)
 
@@ -16,6 +16,7 @@ the result is plain, editable SolidCraft history: sketches and *Extrude (cut)* f
 | **Polygon (P-profile)** | sides (3, 4…), major, minor | The harmonic P3G / P4C-style curve with mean diameter (D+d)/2 and eccentricity (D−d)/4. Profiles that would not be convex are refused. |
 | **Rounded polygon** | sides, across flats (minor), corner radius | Square, hex and similar drives. You can give the across-corners size as *Major* instead. |
 | **Lobed / hexalobular** | lobes, major (tips), minor (valleys), lobe radius | Lobe and valley arcs are tangent. A lobe radius of 0 picks one so that the two radii come out about equal. |
+| **Hirth joint** | teeth (6–360), outer (major) and inner (minor) diameter (0 = 70 % of the outer), flank angle (default 60°) | Radial V-teeth on an end face. The flanks are planes through one point on the axis, so the teeth grow with the radius and two faces centre each other. Tips are truncated to 0.80 and roots deepened to 0.86 of the sharp-V half depth, so mating teeth touch only on their flanks. |
 
 **Clearance:** for tooth forms, clearance is the total side clearance at the pitch circle. External teeth get thinner by half of it and internal spaces get wider by half. The internal major diameter also grows by it for straight-sided splines and serrations. For outlines, clearance is applied on the diameter. A hub and shaft made with the same settings and clearance *c* fit together with that clearance.
 
@@ -24,21 +25,22 @@ the result is plain, editable SolidCraft history: sketches and *Extrude (cut)* f
 - **External:** first a ring is cut from the major diameter outward, which turns the shaft down to the major diameter. This step is skipped when the selected shaft is already that size. Then one closed loop per tooth space is cut, from the root up to just past the major diameter.
 - **Internal:** first the minor-diameter bore is cut. This step is skipped when the selected bore is already at least that size. Then one loop per space is cut, out to the root (major) diameter.
 - **Outline types:** these are cut in one step. External cuts the ring between the outline and a circle outside the part; internal cuts the outline itself.
+- **Hirth joint:** a revolve cut first lowers the face between the inner and outer diameters to the cone the tooth tips lie on (it meets the face at the outer rim). Then one tooth space is cut with a ruled loft between two cross-sections, one just outside the outer diameter and one just inside the inner, and a circular pattern repeats it. **To make the mating part, cut the same joint with *Rotation* = 180/teeth degrees** (the reply's notes give the exact value), or turn one of two identical parts by that angle.
 
-The sketch is placed 0.5 mm outside the start face, and the cut runs *Length* + 0.5 mm into the material (or through all when *Length* is 0). This avoids a sketch that coincides with the face. Only the selected body is cut. With more than about 230 curves (many teeth), one space is drawn and repeated with a sketch circular pattern, because a plugin run may make at most 256 host calls.
+The sketch is placed 0.5 mm outside the start face, and the cut runs *Length* + 0.5 mm into the material (or through all when *Length* is 0). This avoids a sketch that coincides with the face. Only the selected body is cut. (Hirth teeth are cut from the selected face, with no sketch offset and no *Length*.) With more than about 230 curves (many teeth), one space is drawn and repeated with a sketch circular pattern, because a plugin run may make at most 256 host calls.
 
 ## Using it
 
-1. In SolidCraft (desktop), open **Preferences › Plugins › Install plugin…** and choose `dist/spline.zip`. The plugin asks for no file, design, app or plugin permissions. It only uses sketch, extrude and read-only query commands.
+1. In SolidCraft (desktop), open **Preferences › Plugins › Install plugin…** and choose `dist/spline.zip`. The plugin asks for no file, design, app or plugin permissions. It only uses sketch, extrude, revolve, loft, feature-pattern and read-only query commands. It needs a SolidCraft build with plugin interface `commands@0.2`.
 2. Select where the spline starts. You can select any one of these:
    - a **circular edge** at the shaft end or bore rim (recommended);
    - a **cylindrical face** together with the **flat face** where the spline starts;
    - a **flat end face** (the spline is centred on the face's centroid).
-3. Choose **Model › Splines › create**, fill in the form and click **Run**. The whole spline is one undo step.
+
+   For a Hirth joint, select the **outer circular edge of the end face**: its radius is the outer diameter. Otherwise give *Major diameter*.
+3. Choose **Model › Splines** (the button with the spline icon), pick a type, fill in the form and click **Run**. Only the fields that matter for the chosen type are shown. The whole cut is one undo step.
 
 The plugin works out which side of the start face the material is on from the body's bounding box (or the face normal). Tick *Flip direction* if it guesses wrong. To place a spline without a selection, for example from a script, fill in *Center* (`x, y, z`), *Axis* (`X`, `-Z` or `x, y, z`) and optionally *Body*.
-
-The read-only **dimensions** entry returns the computed diameters and tooth thickness without changing the design.
 
 From a script or MCP, use `plugin.run` with entry `spline.create`, for example:
 
@@ -46,7 +48,9 @@ From a script or MCP, use `plugin.run` with entry `spline.create`, for example:
 {"type": "involute", "gender": "external", "teeth": 24, "module": 1.25, "pressure_angle": 30, "length": 30, "clearance": 0.05}
 ```
 
-The reply lists the sizes used (major, minor, pitch and base diameters, tooth thickness), the feature names and the placement.
+For a Hirth joint, for example `{"type": "hirth", "teeth": 24, "minor_diameter": 30, "hirth_flank_angle": 60}`.
+
+The reply lists the sizes used (major, minor, pitch and base diameters, tooth thickness, plus notes such as the Hirth tooth depth and mating rotation), the feature names and the placement.
 
 ## Releasing
 
@@ -62,22 +66,25 @@ cargo install wasm-tools --locked
 ./build.sh
 ```
 
-The script runs the tests, builds the `wasm32-unknown-unknown` module (the toolchain is pinned in `rust-toolchain.toml`), wraps it as a WebAssembly component with `wasm-tools component new` (no WASI), writes `package/spline/plugin.json` with `tools/manifest.py`, and zips the result to `dist/spline.zip`.
+The script runs the tests, builds the `wasm32-unknown-unknown` module (the toolchain is pinned in `rust-toolchain.toml`), wraps it as a WebAssembly component with `wasm-tools component new` (no WASI), draws the icons with `tools/icons.py` (which also checks them against SolidCraft's icon rules: 64 × 64 grid, palette colours only), writes `package/spline/plugin.json` with `tools/manifest.py`, and zips the result to `dist/spline.zip`.
 
 `cargo run --example preview -- out.svg` draws every profile type, as in the picture above.
 
 ## Layout
 
 - `src/geom.rs`: profile math and its tests.
+- `src/hirth.rs`: Hirth joint geometry and its tests.
 - `src/place.rs`: placement from the selection.
 - `src/lib.rs`: parameters, the command sequence, and the WIT glue for wasm.
 - `tests/host.rs`: the `create` entry run against a recording fake host.
-- `wit/plugin.wit`: SolidCraft's `craft:plugin@0.1.0` interface (`commands@0.1`).
+- `tools/icons.py`, `icons/`: the button icon and the pictures for each type and side in the dialog.
+- `wit/plugin.wit`: SolidCraft's `craft:plugin@0.2.0` interface (`commands@0.2`).
 
 ## Limits
 
 - Involute roots are flat (a circular arc at the minor diameter) with a sharp corner. There is no root fillet. Add one afterwards with *Fillet* if you need it.
 - The geometry is generated once. Changing a parameter means undoing and running the plugin again, because SolidCraft does not replay plugins on parameter changes yet.
+- Hirth: the loft reaches slightly inside the inner diameter, so material inside the inner diameter (for example a boss on the face) gets small notches. Put the joint on a face whose inner diameter is a bore or recess. The flanks are cut flat, with no root radius.
 - The sizes follow common standards, but check critical fits against the standard you are working to.
 
 ## License

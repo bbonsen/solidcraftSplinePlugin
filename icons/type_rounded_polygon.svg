@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Rounded polygon</title>
+  <path d="M34 6.6 L33.37 6.3 L32.69 6.12 L32 6.06 L31.31 6.12 L30.63 6.3 L30 6.6 L11 17.57 L10.43 17.97 L9.94 18.46 L9.54 19.03 L9.24 19.66 L9.06 20.34 L9 21.03 L9 42.97 L9.06 43.66 L9.24 44.34 L9.54 44.97 L9.94 45.54 L10.43 46.03 L11 46.43 L30 57.4 L30.63 57.7 L31.31 57.88 L32 57.94 L32.69 57.88 L33.37 57.7 L34 57.4 L53 46.43 L53.57 46.03 L54.06 45.54 L54.46 44.97 L54.76 44.34 L54.94 43.66 L55 42.97 L55 21.03 L54.94 20.34 L54.76 19.66 L54.46 19.03 L54.06 18.46 L53.57 17.97 L53 17.57 Z" fill="#b9ddf8" stroke="#236ead" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="6.5" fill="#ffffff" stroke="#236ead" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
