@@ -64,6 +64,9 @@ The reply lists the sizes used (major, minor, pitch and base diameters, tooth th
 
 ## Releasing
 
+Every push to a branch runs the [CI workflow](.github/workflows/ci.yml): `./build.sh`, then a check that `icons/` and `plugin.json` are committed as generated. The built `spline.zip` is attached to the run as an artifact.
+
+
 Push a tag matching the version in `Cargo.toml`, for example `git tag v0.2.0 && git push origin v0.2.0`. The [release workflow](.github/workflows/release.yml) tests and builds the plugin and publishes a GitHub release with `spline.zip` attached.
 
 ## Building

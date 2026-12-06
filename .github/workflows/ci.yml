@@ -1,0 +1,47 @@
+# Tests and builds the plugin on every branch push and uploads spline.zip as a run artifact.
+# Version tags are left to the release workflow, which runs the same build.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # rustup reads rust-toolchain.toml (channel and the wasm32 target) on first use.
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+
+      # Also caches ~/.cargo/bin, so wasm-tools is only compiled when the cache is cold.
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-tools
+        run: cargo install wasm-tools --locked
+
+      - name: Test and build
+        run: ./build.sh
+
+      # build.sh redraws the icons; the committed ones must be what tools/icons.py draws.
+      - name: Check the generated files are committed
+        run: |
+          if ! git diff --exit-code --stat -- icons plugin.json; then
+            echo "::error::icons/ or plugin.json differ from what tools/icons.py and tools/manifest.py generate. Run ./build.sh and commit them."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spline-${{ github.sha }}
+          path: dist/spline.zip
+          if-no-files-found: error
