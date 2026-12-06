@@ -6,6 +6,14 @@ pattern features, so the result is plain, editable SolidCraft history in the tim
 
 ![All profile types, external and internal](docs/preview.png)
 
+## Install
+
+1. Download `spline.zip` from the [latest release](https://github.com/bbonsen/solidcraftSplinePlugin/releases/latest) ([direct download](https://github.com/bbonsen/solidcraftSplinePlugin/releases/latest/download/spline.zip)). Don't unzip it.
+2. In SolidCraft (desktop), open **Preferences › Plugins › Install plugin…** and choose the zip.
+3. The **Splines** button appears on the **Model** ribbon.
+
+The plugin needs a SolidCraft build with plugin interface `commands@0.2`. It asks for no file, design, app or plugin permissions: it only uses sketch, extrude, revolve, loft, feature-pattern and read-only query commands. To build the zip yourself, see [Building](#building).
+
 ## Profile types
 
 | Type | Inputs | Notes |
@@ -31,7 +39,7 @@ The sketch is placed 0.5 mm outside the start face, and the cut runs *Length* + 
 
 ## Using it
 
-1. In SolidCraft (desktop), open **Preferences › Plugins › Install plugin…** and choose `dist/spline.zip`. The plugin asks for no file, design, app or plugin permissions. It only uses sketch, extrude, revolve, loft, feature-pattern and read-only query commands. It needs a SolidCraft build with plugin interface `commands@0.2`.
+1. Install the plugin (see [Install](#install)).
 2. Select where the spline starts. You can select any one of these:
    - a **circular edge** at the shaft end or bore rim (recommended);
    - a **cylindrical face** together with the **flat face** where the spline starts;
