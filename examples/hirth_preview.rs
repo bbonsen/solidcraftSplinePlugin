@@ -9,9 +9,9 @@ use solidcraft_spline::hirth::{HirthPlan, HirthSpec, plan};
 use std::f64::consts::PI;
 use std::fmt::Write;
 
-type V = [f64; 3];
+pub type V = [f64; 3];
 
-struct Face {
+pub struct Face {
     pts: Vec<V>,
     rgb: [f64; 3],
 }
@@ -78,7 +78,7 @@ fn profile(p: &HirthPlan, r: f64, sub: usize) -> Vec<[f64; 2]> {
 
 /// Top face, outer and inner walls, and the bottom ring of one part. `map` places a point given
 /// as (radius, angle, height).
-fn part(p: &HirthPlan, thick: f64, rgb: [f64; 3], map: &dyn Fn(f64, f64, f64) -> V) -> Vec<Face> {
+pub fn part(p: &HirthPlan, thick: f64, rgb: [f64; 3], map: &dyn Fn(f64, f64, f64) -> V) -> Vec<Face> {
     let (ri, ro) = (p.sizes.minor / 2.0, p.sizes.major / 2.0);
     let rings = 10;
     let profiles: Vec<Vec<[f64; 2]>> = (0..=rings)
@@ -125,7 +125,7 @@ fn norm(a: V) -> V {
 }
 
 /// Draws the faces with back-face culling, a painter's sort and Lambert shading.
-fn render(svg: &mut String, faces: &[Face], az: f64, el: f64, scale: f64, ox: f64, oy: f64) {
+pub fn render(svg: &mut String, faces: &[Face], az: f64, el: f64, scale: f64, ox: f64, oy: f64) {
     let (ca, sa, ce, se) = (az.cos(), az.sin(), el.cos(), el.sin());
     // Camera frame: u to the right, v away from the viewer (horizontal), Z up.
     let view = |p: V| -> (f64, f64, f64) {

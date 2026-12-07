@@ -27,7 +27,7 @@ fn arc_points(a: P, m: P, b: P) -> Vec<P> {
     }).collect()
 }
 
-fn path(curves: &[Curve], s: f64, cx: f64, cy: f64) -> String {
+pub fn path(curves: &[Curve], s: f64, cx: f64, cy: f64) -> String {
     let mut d = String::new();
     let mut first = true;
     let pt = |d: &mut String, p: P, first: &mut bool| {
