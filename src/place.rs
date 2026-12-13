@@ -126,6 +126,14 @@ pub fn picked(item: &Value) -> Picked {
     }
 }
 
+/// Whether two selected items are on the same body, as far as the selection says.
+fn same_body(a: &Option<String>, b: &Option<String>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => a == b,
+        _ => true,
+    }
+}
+
 const HOW: &str = "select a circular edge of the shaft end or bore, or a cylindrical face together with the flat face where the spline starts, or a flat end face (or fill in Center and Axis)";
 
 /// Centre, axis and radius from the selection or the typed centre/axis, with the axis pointing
@@ -140,17 +148,31 @@ pub fn locate<H: Host>(host: &mut H, opts: &Options, internal: bool) -> Result<P
             Picked::Circle { body, center, axis, radius } => Some((body.clone(), *center, *axis, *radius)),
             _ => None,
         });
-        let cyl = items.iter().find_map(|p| match p {
-            Picked::Cylinder { body, origin, axis, radius } => Some((body.clone(), *origin, *axis, *radius)),
-            _ => None,
-        });
-        let plane = items.iter().find_map(|p| match p {
-            Picked::Plane { body, index, normal, point } => Some((body.clone(), *index, *normal, *point)),
-            _ => None,
-        });
-        match (circle, cyl, plane) {
-            (Some((b, c, a, r)), _, plane) => (c, a, Some(r), b, plane.map(|p| p.2)),
-            (None, Some((b, o, a, r)), Some((pb, _, n, Some(pt)))) => {
+        let cyls: Vec<(Option<String>, V3, V3, f64)> = items
+            .iter()
+            .filter_map(|p| match p {
+                Picked::Cylinder { body, origin, axis, radius } => Some((body.clone(), *origin, *axis, *radius)),
+                _ => None,
+            })
+            .collect();
+        let planes: Vec<(Option<String>, Option<u64>, V3, Option<V3>)> = items
+            .iter()
+            .filter_map(|p| match p {
+                Picked::Plane { body, index, normal, point } => Some((body.clone(), *index, *normal, *point)),
+                _ => None,
+            })
+            .collect();
+        // A flat face only says where (or which way) the spline starts on its own body: one on
+        // another part must not move the start or turn the axis.
+        let plane_on = |b: &Option<String>| planes.iter().find(|p| same_body(b, &p.0)).cloned();
+        // A cylinder paired with a flat face of the same body that tells the start.
+        let paired = cyls.iter().find_map(|c| planes.iter().find(|p| same_body(&c.0, &p.0) && p.3.is_some()).map(|p| (c.clone(), p.clone())));
+        match (circle, cyls.first().cloned(), paired) {
+            (Some((b, c, a, r)), _, _) => {
+                let n = plane_on(&b).map(|p| p.2);
+                (c, a, Some(r), b, n)
+            }
+            (None, Some(_), Some(((b, o, a, r), (pb, _, n, Some(pt))))) => {
                 // Where the cylinder's axis meets the plane.
                 let denom = dot(a, n);
                 if denom.abs() < 1e-6 {
@@ -159,13 +181,17 @@ pub fn locate<H: Host>(host: &mut H, opts: &Options, internal: bool) -> Result<P
                 let t = dot(sub(pt, o), n) / denom;
                 (add(o, scale(a, t)), a, Some(r), b.or(pb), Some(n))
             }
+            (None, Some((Some(b), ..)), _) if planes.iter().any(|p| p.3.is_some()) => {
+                return Err(input("selection", format!("the selected flat face is not on {b}, the body of the cylindrical face; select the end face of {b} where the spline starts")));
+            }
             (None, Some(_), _) => return Err(input("selection", format!("a cylindrical face alone does not say where the spline starts: {HOW}"))),
-            (None, None, Some((b, index, n, _))) => {
+            (None, None, _) if !planes.is_empty() => {
+                let (b, index, n, _) = planes[0].clone();
                 let b = b.ok_or_else(|| input("selection", "the selected face has no body"))?;
                 let center = face_centroid(host, &b, index)?.ok_or_else(|| input("selection", format!("could not find the selected face's centre: {HOW}")))?;
                 (center, n, None, Some(b), Some(n))
             }
-            (None, None, None) => return Err(input("selection", format!("nothing usable is selected: {HOW}"))),
+            (None, None, _) => return Err(input("selection", format!("nothing usable is selected: {HOW}"))),
         }
     };
     if opts.body.is_some() {
