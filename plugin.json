@@ -1,7 +1,7 @@
 {
   "id": "spline",
   "name": "Splines",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Cuts involute, straight-sided, serrated, polygon, rounded-polygon and lobed splines on a shaft or in a hub, and Hirth face teeth. Select a circular edge, then run.",
   "capabilities": [
     "commands@0.2"
