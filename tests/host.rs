@@ -145,3 +145,36 @@ fn hirth_needs_an_outer_diameter() {
         other => panic!("{other:?}"),
     }
 }
+
+fn cylinder_on_shaft() -> Value {
+    json!({"kind": "face", "body": "Shaft", "index": 1, "surface": {"type": "cylinder", "origin": [0, 0, -30], "axis": [0, 0, 1], "radius": 12.0}})
+}
+
+fn plane(body: &str, index: u64, z: f64) -> Value {
+    json!({"kind": "face", "body": body, "index": index, "surface": {"type": "plane", "normal": [0, 0, 1], "point": [0, 0, z]}})
+}
+
+#[test]
+fn cylinder_pairs_with_the_end_face_of_its_own_body() {
+    // The shaft's end face starts the cut at its end, z = 0.
+    let mut h = mock(json!({"items": [cylinder_on_shaft(), plane("Shaft", 3, 0.0)]}));
+    let reply = create(&mut h, &json!({"length": 10})).unwrap();
+    assert_eq!(reply["placement"]["center"], json!([0.0, 0.0, 0.0]));
+    assert_eq!(reply["placement"]["body"], json!("Shaft"));
+    // A flat face of another part is passed over when the shaft's own end face is selected too.
+    let mut h = mock(json!({"items": [cylinder_on_shaft(), plane("Other", 5, -10.0), plane("Shaft", 3, 0.0)]}));
+    let reply = create(&mut h, &json!({"length": 10})).unwrap();
+    assert_eq!(reply["placement"]["center"], json!([0.0, 0.0, 0.0]));
+}
+
+#[test]
+fn flat_face_of_another_body_does_not_move_the_cut() {
+    // Cylinder on Shaft (end at z = 0), plane on Other at z = -10: refused before any geometry,
+    // asking for the end face on the shaft.
+    let mut h = mock(json!({"items": [cylinder_on_shaft(), plane("Other", 5, -10.0)]}));
+    match create(&mut h, &json!({"length": 10})) {
+        Err(Failure::Input { field, reason }) => assert!(field == "selection" && reason.contains("not on Shaft") && reason.contains("end face of Shaft"), "{reason}"),
+        other => panic!("{other:?}"),
+    }
+    assert!(!h.calls.iter().any(|(c, _)| c.starts_with("sketch.") || c.starts_with("solid.")), "{:?}", h.calls);
+}
