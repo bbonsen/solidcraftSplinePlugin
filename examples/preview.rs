@@ -4,7 +4,7 @@
 use solidcraft_spline::geom::{Curve, Kind, P, Spec, plan};
 use std::fmt::Write;
 
-fn arc_points(a: P, m: P, b: P) -> Vec<P> {
+pub fn arc_points(a: P, m: P, b: P) -> Vec<P> {
     // Circle through three points.
     let d = 2.0 * (a[0] * (m[1] - b[1]) + m[0] * (b[1] - a[1]) + b[0] * (a[1] - m[1]));
     if d.abs() < 1e-12 {

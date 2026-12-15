@@ -12,8 +12,8 @@ use std::fmt::Write;
 pub type V = [f64; 3];
 
 pub struct Face {
-    pts: Vec<V>,
-    rgb: [f64; 3],
+    pub pts: Vec<V>,
+    pub rgb: [f64; 3],
 }
 
 /// The loft section at distance `x` along a space's centre line: (root half width, root height,
