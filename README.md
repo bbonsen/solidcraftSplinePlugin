@@ -103,7 +103,7 @@ The pictures are drawn from the same geometry the plugin cuts, as SVG:
 
 Every push to a branch runs the [CI workflow](.github/workflows/ci.yml): `./build.sh`, then a check that `icons/` and `plugin.json` are committed as generated. The built `spline.zip` is attached to the run as an artifact.
 
-To release, push a tag matching the version in `Cargo.toml`, for example `git tag v0.2.0 && git push origin v0.2.0`, or publish a release with a new tag on GitHub. The [release workflow](.github/workflows/release.yml) tests and builds the plugin and attaches `spline.zip` to the release.
+To release, bump `version` in `Cargo.toml` (then run `python3 tools/manifest.py` so `plugin.json` follows) and push to `main`. The [release workflow](.github/workflows/release.yml) sees a version with no release yet, tests and builds the plugin, tags the commit `v<version>` and publishes the release with `spline.zip` attached. Pushes that keep a released version do nothing. You can also push a `v<version>` tag yourself, publish a release with a new tag on GitHub, or run the workflow by hand under **Actions › Release**; the zip is attached either way.
 
 ## Layout
 

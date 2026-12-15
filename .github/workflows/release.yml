@@ -1,28 +1,68 @@
-# Builds dist/spline.zip and publishes a GitHub release when a version tag is pushed:
-#   git tag v0.2.0 && git push origin v0.2.0
-# The tag must match the version in Cargo.toml (without the "v").
+# Publishes a GitHub release with dist/spline.zip attached. Three ways in:
+#
+# - Bump `version` in Cargo.toml and push to main. When no release exists yet for that version,
+#   this tests, builds, tags the pushed commit v<version> and publishes the release.
+# - Push a tag v<version> yourself, or publish a release with a new tag on GitHub: the zip is
+#   built and attached to it. The tag must match the version in Cargo.toml.
+# - Run the workflow by hand (Actions › Release › Run workflow) to release main's version.
+#
+# A version that already has a release is skipped, so ordinary pushes to main do nothing here.
 name: Release
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  release:
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the tag matches Cargo.toml
+      - name: Decide whether to release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
-            exit 1
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+              exit 1
+            fi
+            # A pushed tag always gets its zip, whether or not a release exists for it yet.
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released; nothing to do."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$tag has no release yet: releasing it from $GITHUB_SHA."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+
+  release:
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
 
       # rustup reads rust-toolchain.toml (channel and the wasm32 target) on first use.
       - name: Install the Rust toolchain
@@ -37,19 +77,19 @@ jobs:
         run: ./build.sh
 
       - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'NOTES'
-          **Install:** in SolidCraft (desktop), open Preferences › Plugins › Install plugin… and choose `spline.zip`.
+          **Install:** download `spline.zip` below. In SolidCraft (desktop), open Preferences › Plugins › Install plugin… and choose it.
           Then select a circular edge at the shaft end, bore rim or face rim (Hirth) and run **Model › Splines**.
 
           Requires a SolidCraft build with plugin interface `commands@0.2`.
           NOTES
-          # A release made on GitHub (drafted, then published) already exists: attach the zip to it.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/spline.zip --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Made on GitHub (drafted, then published): attach the zip and keep its title and notes.
+            gh release upload "$TAG" dist/spline.zip --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/spline.zip \
-              --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes --verify-tag
+            # Creates the tag on the commit that was built when it does not exist yet.
+            gh release create "$TAG" dist/spline.zip --target "$GITHUB_SHA" \
+              --title "Splines ${TAG#v}" --notes-file notes.md --generate-notes
           fi
+          gh release view "$TAG" --json url,assets --jq '"released \(.url) with \([.assets[].name] | join(", "))"'
