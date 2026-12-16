@@ -97,7 +97,7 @@ The script first checks that the committed `plugin.json` matches `tools/manifest
 
 The pictures are drawn from the same geometry the plugin cuts, as SVG:
 
-- `cargo run --release --example banner -- out.svg`: the banner at the top (3D parts built from the cut plans).
+- `cargo run --release --example banner -- out.svg`: the 16:9 banner at the top (3D parts built from the cut plans).
 - `cargo run --example overview -- out.svg`: the overview of the profile types.
 - `cargo run --example hirth_preview -- out.svg`: the Hirth joint.
 - `cargo run --example preview -- out.svg`: every 2D profile, external and internal.

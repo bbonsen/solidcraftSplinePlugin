@@ -1,4 +1,4 @@
-//! The README banner (1280 × 640): `cargo run --release --example banner -- out.svg`.
+//! The README banner (1280 × 720, 16:9): `cargo run --release --example banner -- out.svg`.
 //!
 //! A small 3D scene of parts as the plugin cuts them (splined shafts, a splined hub and a Hirth
 //! ring), each built from the plugin's own geometry: the 2D plans are turned into outlines by
@@ -19,7 +19,7 @@ use std::fmt::Write;
 type V = [f64; 3];
 
 const W: f64 = 1280.0;
-const H: f64 = 640.0;
+const H: f64 = 720.0;
 
 /// The loops of a cut stage as closed polylines.
 fn loops(curves: &[Curve]) -> Vec<Vec<P>> {
@@ -261,7 +261,7 @@ fn main() {
         shaft(Spec { kind: Kind::StraightSided, count: 6, minor: Some(23.0), major: Some(26.0), width: 6.0, ..Spec::default() }, 18.0, steel, [-30.0, -32.0, 0.0]),
         shaft(Spec { kind: Kind::RoundedPolygon, count: 6, minor: Some(20.0), corner_radius: 1.5, ..Spec::default() }, 12.0, blue, [10.0, -34.0, 0.0]),
     ];
-    let cam = Camera { az: 0.5, el: 0.78, scale: 4.3, ox: 915.0, oy: 350.0 };
+    let cam = Camera { az: 0.5, el: 0.78, scale: 4.75, ox: 910.0, oy: 408.0 };
 
     let mut svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Helvetica, Arial, sans-serif">
@@ -280,7 +280,7 @@ fn main() {
     );
     draw(&mut svg, &cam, &objects);
     // The words, on the quiet side of the grid.
-    svg.push_str(r##"<g fill="#1d3249">
+    svg.push_str(r##"<g fill="#1d3249" transform="translate(0 40)">
   <rect x="84" y="196" width="10" height="10" fill="#328bd3" transform="rotate(45 89 201)"/>
   <text x="108" y="207" font-size="21" font-weight="700" letter-spacing="4.5" fill="#236ead">SOLIDCRAFT PLUGIN</text>
   <text x="80" y="300" font-size="94" font-weight="800" letter-spacing="-2">Spline</text>
