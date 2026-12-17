@@ -64,6 +64,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # `gh release create --target` only places a tag that does not exist yet. If the tag already
+      # exists at another commit, the zip built here would be attached to different source, so
+      # refuse. `^{}` peels an annotated tag to its commit; ls-remote lists it after the tag itself.
+      - name: Check an existing tag points at this commit
+        run: |
+          built=$(git rev-parse HEAD)
+          tagged=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f 1)
+          if [ -n "$tagged" ] && [ "$tagged" != "$built" ]; then
+            echo "::error::Tag $TAG already exists at $tagged, not at the commit being built ($built). Move or delete the tag, or release from $tagged."
+            exit 1
+          fi
+          if [ -n "$tagged" ]; then
+            echo "$TAG points at $built."
+          else
+            echo "$TAG does not exist yet; it will be created at $built."
+          fi
+
       # rustup reads rust-toolchain.toml (channel and the wasm32 target) on first use.
       - name: Install the Rust toolchain
         run: rustup toolchain install
